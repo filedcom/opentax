@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenTax 1040 Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="brand-btn" id="brandHomeBtn" type="button" title="Back to Returns Dashboard">
+          <span class="brand-mark">1040</span>
+          <span class="brand-text">
+            <strong>OpenTax Studio</strong>
+            <small id="cliVersionBadge">Loading CLI…</small>
+          </span>
+        </button>
+        <div class="active-return-pill hidden" id="activeReturnPill">
+          <span class="pill-year" id="pillYear">2025</span>
+          <span class="pill-name" id="pillName">Untitled Return</span>
+          <span class="pill-id" id="pillId"></span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-ghost hidden" id="allReturnsBtn" type="button">All Returns</button>
+        <button class="btn btn-primary" id="newReturnHeaderBtn" type="button">+ New 1040 Return</button>
+      </div>
+    </header>
+
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- Dashboard View -->
+    <main id="dashboardView" class="dashboard-view">
+      <section class="hero-card">
+        <div class="hero-copy">
+          <span class="eyebrow">Local Tax Engine GUI</span>
+          <h1>Prepare &amp; Verify Your US Federal Form 1040</h1>
+          <p>
+            Powered locally by the <code>opentax</code> CLI. Your tax data stays on your machine in
+            <code>.state/returns</code> — add W-2s, 1099s, Schedule C/A, calculate live IRS lines,
+            validate MeF rules, and export Form 1040 PDFs or MeF XML.
+          </p>
+        </div>
+        <form id="createReturnForm" class="create-return-box">
+          <h3>Start New Return</h3>
+          <div class="form-row-inline">
+            <label class="field">
+              <span>Tax Year</span>
+              <select id="newReturnYear" name="year">
+                <option value="2025" selected>2025</option>
+                <option value="2024">2024</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Form Type</span>
+              <select id="newReturnForm" name="form">
+                <option value="f1040" selected>Form 1040 (Individual)</option>
+                <option value="f4868">Form 4868 (Extension)</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Create Tax Return</button>
+        </form>
+      </section>
+
+      <section class="returns-section">
+        <div class="section-header">
+          <h2>Saved Tax Returns</h2>
+          <button class="btn btn-ghost btn-sm" id="refreshReturnsBtn" type="button">Refresh</button>
+        </div>
+        <div id="returnsList" class="returns-grid">
+          <div class="empty-state">Loading saved returns…</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Workspace View -->
+    <main id="workspaceView" class="workspace-view hidden">
+      <aside class="stepper-rail">
+        <div class="stepper-group-label">1040 Workflow</div>
+        <nav class="stepper-nav" id="stepperNav">
+          <button class="step-btn active" data-step="profile" type="button">
+            <span class="step-num">1</span>
+            <span class="step-meta">
+              <strong>Filing &amp; Profile</strong>
+              <small>Status, Taxpayer, Dependents</small>
+            </span>
+          </button>
+          <button class="step-btn" data-step="income" type="button">
+            <span class="step-num">2</span>
+            <span class="step-meta">
+              <strong>Income</strong>
+              <small>W-2, 1099s, Schedule C</small>
+            </span>
+          </button>
+          <button class="step-btn" data-step="deductions" type="button">
+            <span class="step-num">3</span>
+            <span class="step-meta">
+              <strong>Deductions &amp; Credits</strong>
+              <small>Sch A, 1098, HSA, All Forms</small>
+            </span>
+          </button>
+          <button class="step-btn" data-step="summary" type="button">
+            <span class="step-num">4</span>
+            <span class="step-meta">
+              <strong>Form 1040 Review</strong>
+              <small>Line-by-Line Calculation</small>
+            </span>
+          </button>
+          <button class="step-btn" data-step="export" type="button">
+            <span class="step-num">5</span>
+            <span class="step-meta">
+              <strong>Validate &amp; Export</strong>
+              <small>MeF Rules, PDF &amp; XML</small>
+            </span>
+          </button>
+        </nav>
+
+        <div class="rail-forms-summary">
+          <div class="stepper-group-label">Forms in Return (<span id="railFormCount">0</span>)</div>
+          <div id="railFormsList" class="rail-forms-list"></div>
+        </div>
+      </aside>
+
+      <section class="workspace-main" id="workspaceMain">
+        <!-- Rendered dynamically by app.js based on active step -->
+      </section>
+
+      <aside class="live-summary-rail" id="liveSummaryRail">
+        <div class="summary-card">
+          <div class="summary-outcome neutral" id="summaryOutcomeBox">
+            <span class="outcome-label" id="summaryOutcomeLabel">Estimated Refund / Due</span>
+            <div class="outcome-amount" id="summaryOutcomeAmount">$0</div>
+            <span class="outcome-sub" id="summaryStatusBadge">Add filing info &amp; income</span>
+          </div>
+
+          <div class="summary-breakdown">
+            <div class="sum-row"><span>Wages (Line 1z)</span><strong id="sumWages">$0</strong></div>
+            <div class="sum-row"><span>Total Income (Line 9)</span><strong id="sumTotalIncome">$0</strong></div>
+            <div class="sum-row"><span>Adjustments (Line 10)</span><strong id="sumAdjustments">$0</strong></div>
+            <div class="sum-row highlight"><span>AGI (Line 11)</span><strong id="sumAgi">$0</strong></div>
+            <div class="sum-row"><span>Deductions (Line 12c)</span><strong id="sumDeductions">$0</strong></div>
+            <div class="sum-row"><span>Taxable Income (Line 15)</span><strong id="sumTaxable">$0</strong></div>
+            <div class="sum-row"><span>Total Tax (Line 24)</span><strong id="sumTotalTax">$0</strong></div>
+            <div class="sum-row"><span>Payments / Withheld (Line 33)</span><strong id="sumPayments">$0</strong></div>
+          </div>
+
+          <div id="summaryWarningsBox" class="summary-warnings hidden"></div>
+
+          <div class="summary-actions">
+            <button class="btn btn-secondary btn-block" id="quickReviewBtn" type="button">View All 1040 Lines</button>
+            <button class="btn btn-primary btn-block" id="quickValidateExportBtn" type="button">Validate &amp; Export PDF</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Universal Form Modal -->
+  <div id="formModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle">Add Form</h3>
+          <p id="modalSubtitle" class="modal-subtitle"></p>
+        </div>
+        <button class="icon-btn" id="modalCloseBtn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-tabs" id="modalTabs">
+        <button class="tab-btn active" data-tab="guided" type="button">Guided Fields</button>
+        <button class="tab-btn" data-tab="all" type="button">All Schema Fields</button>
+        <button class="tab-btn" data-tab="json" type="button">Raw JSON</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer">
+        <div id="modalError" class="modal-error hidden"></div>
+        <div class="modal-footer-actions">
+          <button class="btn btn-ghost" id="modalCancelBtn" type="button">Cancel</button>
+          <button class="btn btn-primary" id="modalSaveBtn" type="button">Save &amp; Recalculate</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF Preview Modal -->
+  <div id="pdfModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3 id="pdfModalTitle">Form 1040 PDF Preview</h3>
+        </div>
+        <div class="pdf-modal-actions">
+          <a id="pdfDownloadLink" class="btn btn-primary btn-sm" href="#" download>Download PDF</a>
+          <button class="icon-btn" id="pdfModalCloseBtn" type="button" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div class="pdf-frame-wrap">
+        <iframe id="pdfPreviewFrame" title="Form 1040 PDF Preview"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
