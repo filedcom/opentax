@@ -227,6 +227,8 @@ export const inputSchema = z.object({
     .optional(),
   schedule_f_qbi_businesses: z.array(scheduleFQbiBusinessSchema).optional(),
   single_farm_owner_w2_sources: z.array(ownerW2WageSourceSchema).optional(),
+  // No prior-year QBI loss or suspended loss other than a sourced line 3
+  // carryforward (qbi_loss_carryforward).
   qbi_no_prior_loss_or_suspended_loss_confirmed: z.literal(true).optional(),
   qbi_not_patron_of_specified_cooperative_confirmed: z.literal(true).optional(),
   qbi_deduction_not_claimed: z.literal(true).optional(),
@@ -1334,7 +1336,8 @@ function multipleScheduleCLines(
     sumField(input.se_health_insurance_deduction) !== 0 ||
     sumField(input.retirement_plan_deduction) !== 0 ||
     sumField(input.line6_sec199a_dividends) !== 0 ||
-    (input.qbi_loss_carryforward ?? 0) !== 0 ||
+    sumField(input.qbi_suspended_passive_loss) !== 0 ||
+    !Number.isSafeInteger(input.qbi_loss_carryforward ?? 0) ||
     (input.reit_loss_carryforward ?? 0) !== 0 ||
     input.agi === undefined || !input.taxpayer_ssn ||
     businesses.some((row, index) =>
@@ -1357,8 +1360,11 @@ function multipleScheduleCLines(
     raw_qbi: source.qbi[index],
     se_tax_deduction: source.allocations[index],
   }));
+  // i8995, Lines 3, 4 and 16: line 3 is the prior-year Form 8995 line 16
+  // carryforward; line 16 is line 2 combined with line 3 when that is a loss.
   const line2 = rows.reduce((sum, row) => sum + row.qbi, 0);
-  const line4 = Math.max(0, line2);
+  const line3 = input.qbi_loss_carryforward ?? 0;
+  const line4 = Math.max(0, line2 + line3);
   const line5 = Math.round(line4 * QBI_RATE);
   const line11 = Math.round(
     Math.max(
@@ -1373,7 +1379,7 @@ function multipleScheduleCLines(
   return {
     multi_business_filing_rows: rows,
     line2,
-    line3: 0,
+    line3,
     line4,
     line5,
     line6: 0,
@@ -1386,7 +1392,7 @@ function multipleScheduleCLines(
     line13,
     line14,
     line15: Math.min(line5, line14),
-    line16: Math.max(0, -line2),
+    line16: Math.max(0, -(line2 + line3)),
     line17: 0,
   };
 }
@@ -2197,9 +2203,14 @@ class Form8995Node extends TaxNode<typeof inputSchema> {
     if (priorLines) {
       return { outputs, carryforwards: priorCarryforwards(priorLines) };
     }
+    // Every filed route's line 16 is next year's line 3 (i8995, Line 16).
+    const line16 = simplifiedLines && "line16" in simplifiedLines &&
+        typeof simplifiedLines.line16 === "number"
+      ? simplifiedLines.line16
+      : 0;
     return {
       outputs,
-      ...((currentK1Lines ?? ownedSCorp ?? ownedLines)?.line16 ||
+      ...(line16 > 0 ||
           (currentPropertyLines !== undefined) ||
           (currentK1Lines && input.current_passive_farm_qbi_sources?.length)
         ? {
@@ -2217,14 +2228,7 @@ class Form8995Node extends TaxNode<typeof inputSchema> {
                 ),
               )
               : {}),
-            ...((currentPropertyLines ?? currentK1Lines ?? ownedSCorp ??
-                ownedLines)!.line16
-              ? {
-                qbi_loss_carryforward:
-                  (currentPropertyLines ?? currentK1Lines ?? ownedSCorp ??
-                    ownedLines)!.line16,
-              }
-              : {}),
+            ...(line16 > 0 ? { qbi_loss_carryforward: line16 } : {}),
             ...(currentK1Lines
               ? Object.fromEntries(
                 currentK1QbiFarmRows(

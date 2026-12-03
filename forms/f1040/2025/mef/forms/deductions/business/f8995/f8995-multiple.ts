@@ -87,9 +87,12 @@ export function assertMultipleScheduleC8995(
     "se_health_insurance_deduction",
     "retirement_plan_deduction",
     "line6_sec199a_dividends",
-    "qbi_loss_carryforward",
+    "qbi_suspended_passive_loss",
     "reit_loss_carryforward",
   ];
+  // i8995, Line 3: the prior-year Form 8995 line 16 loss, entered as a
+  // whole-dollar negative amount.
+  const line3 = sum(fields.qbi_loss_carryforward);
   const sameAmount = (actual: unknown, expected: number): actual is number =>
     typeof actual === "number" && Number.isFinite(actual) &&
     Math.abs(actual - expected) < 1e-8;
@@ -110,6 +113,7 @@ export function assertMultipleScheduleC8995(
     blocked.some((key) => pending[key] !== undefined) ||
     (c.wotc_wage_reductions?.length ?? 0) !== 0 ||
     zeroFields.some((key) => sum(fields[key]) !== 0) ||
+    !Number.isSafeInteger(line3) || line3 > 0 ||
     parsed.reit_dividend_sources ||
     parsed.qbi_no_prior_loss_or_suspended_loss_confirmed !== true ||
     parsed.qbi_not_patron_of_specified_cooperative_confirmed !== true ||
@@ -218,7 +222,7 @@ export function assertMultipleScheduleC8995(
     );
   }
   const line2 = rows.reduce((sum, row) => sum + row.qbi, 0);
-  const line4 = Math.max(0, line2);
+  const line4 = Math.max(0, line2 + line3);
   const line5 = Math.round(line4 * .2);
   const line11 = Math.round(
     Math.max(0, f1040.line11_agi - f1040.line12c_deduction_total),
@@ -233,7 +237,7 @@ export function assertMultipleScheduleC8995(
   const line14 = Math.round(line13 * .2);
   const expected = {
     2: line2,
-    3: 0,
+    3: line3,
     4: line4,
     5: line5,
     6: 0,
@@ -246,7 +250,7 @@ export function assertMultipleScheduleC8995(
     13: line13,
     14: line14,
     15: Math.min(line5, line14),
-    16: Math.max(0, -line2),
+    16: Math.max(0, -(line2 + line3)),
     17: 0,
   };
   if (
