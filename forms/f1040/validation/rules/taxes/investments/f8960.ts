@@ -14,7 +14,7 @@ import {
   eqDiffFloorZero,
   eqMin,
   eqNum,
-  eqProduct,
+  eqRoundedProduct,
   eqSum,
   filingStatusIs,
   hasNonZero,
@@ -174,7 +174,13 @@ export const F8960_RULES: readonly RuleDef[] = [
     "F8960-026",
     "reject",
     "incorrect_data",
-    eqProduct("NetInvstmtIncmTaxAmt", "SmllrIncmOrMAGILessThrshldAmt", 0.038),
+    // Line 17 prints in whole dollars, so the product is checked within one
+    // dollar, and the target is the line 17 element the rule text names.
+    eqRoundedProduct(
+      "IndivNetInvstIncomeTaxAmt",
+      "SmllrIncmOrMAGILessThrshldAmt",
+      0.038,
+    ),
     "Form 8960, Line 17 'IndivNetInvstIncomeTaxAmt' must equal Line 16 'SmllrIncmOrMAGILessThrshldAmt' multiplied by 3.8% (.038).",
   ),
   rule(
