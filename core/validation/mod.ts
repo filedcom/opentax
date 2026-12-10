@@ -95,6 +95,7 @@ export {
   eqCheckedCount,
   eqCount,
   eqRoundedProduct,
+  eqWholeDollarProduct,
   eachGroup,
   inOwnDocument,
   groupCount,
