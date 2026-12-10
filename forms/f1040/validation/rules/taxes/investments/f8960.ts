@@ -4,7 +4,7 @@
  * 18 rules (18 implemented)
  */
 
-import type { RuleDef } from "../../../../../../core/validation/types.ts";
+import type { RuleCheck, RuleDef } from "../../../../../../core/validation/types.ts";
 import {
   all,
   amount,
@@ -14,7 +14,6 @@ import {
   eqDiffFloorZero,
   eqMin,
   eqNum,
-  eqProduct,
   eqSum,
   filingStatusIs,
   hasNonZero,
@@ -26,6 +25,33 @@ import {
   plus,
   rule,
 } from "../../../../../../core/validation/mod.ts";
+
+const NIIT_RATE = 0.038;
+
+/**
+ * The range of whole-dollar line 17 amounts a whole-dollar line 16 allows.
+ * The calculator figures line 17 as 3.8 percent of the unrounded line 16,
+ * rounded to the cent (Form 8960 node, niitTax). The exporter then rounds
+ * both lines to whole dollars, 50 cents and up rounding up. So a line 16 of
+ * L comes from an amount from L - 0.50 through L + 0.49, and line 17 is the
+ * tax on one of those amounts, figured the same two steps. The tax never
+ * falls as the amount grows, so the two ends give the range.
+ */
+export function niitLine17Range(line16: number): [number, number] {
+  const filedTax = (cents: number) =>
+    Math.round(Math.round((cents / 100) * NIIT_RATE * 100) / 100);
+  const lowest = Math.max(0, Math.round(line16 * 100) - 50);
+  return [filedTax(lowest), filedTax(Math.round(line16 * 100) + 49)];
+}
+
+/** Line 17, with a missing line 17 counted as 0, is in that range. */
+const niitLine17FromLine16: RuleCheck = (ctx) => {
+  const [lowest, highest] = niitLine17Range(
+    ctx.num("SmllrIncmOrMAGILessThrshldAmt"),
+  );
+  const line17 = ctx.num("IndivNetInvstIncomeTaxAmt");
+  return line17 >= lowest && line17 <= highest;
+};
 
 export const F8960_RULES: readonly RuleDef[] = [
   rule(
@@ -174,7 +200,9 @@ export const F8960_RULES: readonly RuleDef[] = [
     "F8960-026",
     "reject",
     "incorrect_data",
-    eqProduct("NetInvstmtIncmTaxAmt", "SmllrIncmOrMAGILessThrshldAmt", 0.038),
+    // The target is the line 17 element the rule text names. Line 17 is
+    // checked against the whole dollars that line 16 allows.
+    niitLine17FromLine16,
     "Form 8960, Line 17 'IndivNetInvstIncomeTaxAmt' must equal Line 16 'SmllrIncmOrMAGILessThrshldAmt' multiplied by 3.8% (.038).",
   ),
   rule(
