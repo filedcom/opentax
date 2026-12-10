@@ -53,6 +53,10 @@ test("F8960-026 rejects a line 17 no amount near line 16 can give", () => {
   assertEquals(passes(form(4_013, 153)), true);
   assertEquals(passes(form(4_013, 151)), false);
   assertEquals(passes(form(4_013, 154)), false);
+  // Every amount that rounds to 382, from 381.50 through 382.49, gives a
+  // tax from 14.497 (14.50 to the cent) to 14.535 (14.53), so line 17 is 15.
+  assertEquals(passes(form(382, 14)), false);
+  assertEquals(passes(form(382, 15)), true);
 });
 
 // A synthetic single filer with 250,000 of wages and taxable interest of
@@ -123,6 +127,17 @@ function exported(interest: number) {
     passes: passes(f8960),
   };
 }
+
+test("F8960-026 accepts a tax that reaches half a dollar only at the cent", () => {
+  // 381.49 x 3.8% = 14.49662, figured to the cent as 14.50 and filed as 15.
+  // Line 16 is filed as 381.
+  assertEquals(exported(381.49), {
+    line16: 381,
+    line17: 15,
+    schedule2Line12: 15,
+    passes: true,
+  });
+});
 
 test("F8960-026 accepts both returns the calculator files with line 16 of 4,013", () => {
   assertEquals(exported(4_013), {

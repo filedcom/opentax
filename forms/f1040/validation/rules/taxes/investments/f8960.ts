@@ -26,22 +26,31 @@ import {
   rule,
 } from "../../../../../../core/validation/mod.ts";
 
+const NIIT_RATE = 0.038;
+
 /**
- * Line 17 is 3.8 percent of line 16, both filed in whole dollars. The tax is
- * figured before line 16 is rounded, so line 17 may be 3.8 percent of any
- * amount that rounds to line 16, from line 16 less 50 cents up to (not
- * including) line 16 plus 50 cents, rounded to the nearest dollar. A
- * missing line 17 counts as 0. In thousandths of a dollar, the ends of that
- * range are (2 x line 16 -/+ 1) x 19, and neither can fall on exactly half a
- * dollar, so whole numbers decide it.
+ * The range of whole-dollar line 17 amounts a whole-dollar line 16 allows.
+ * The calculator figures line 17 as 3.8 percent of the unrounded line 16,
+ * rounded to the cent (Form 8960 node, niitTax). The exporter then rounds
+ * both lines to whole dollars, 50 cents and up rounding up. So a line 16 of
+ * L comes from an amount from L - 0.50 through L + 0.49, and line 17 is the
+ * tax on one of those amounts, figured the same two steps. The tax never
+ * falls as the amount grows, so the two ends give the range.
  */
+export function niitLine17Range(line16: number): [number, number] {
+  const filedTax = (cents: number) =>
+    Math.round(Math.round((cents / 100) * NIIT_RATE * 100) / 100);
+  const lowest = Math.max(0, Math.round(line16 * 100) - 50);
+  return [filedTax(lowest), filedTax(Math.round(line16 * 100) + 49)];
+}
+
+/** Line 17, with a missing line 17 counted as 0, is in that range. */
 const niitLine17FromLine16: RuleCheck = (ctx) => {
-  const line16 = ctx.num("SmllrIncmOrMAGILessThrshldAmt");
+  const [lowest, highest] = niitLine17Range(
+    ctx.num("SmllrIncmOrMAGILessThrshldAmt"),
+  );
   const line17 = ctx.num("IndivNetInvstIncomeTaxAmt");
-  const nearestDollar = (thousandths: number) =>
-    Math.floor((thousandths + 500) / 1000);
-  return line17 >= nearestDollar((2 * line16 - 1) * 19) &&
-    line17 <= nearestDollar((2 * line16 + 1) * 19);
+  return line17 >= lowest && line17 <= highest;
 };
 
 export const F8960_RULES: readonly RuleDef[] = [
