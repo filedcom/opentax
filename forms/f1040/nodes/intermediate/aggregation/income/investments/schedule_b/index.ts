@@ -12,7 +12,7 @@ import {
 import { f1040 } from "../../../../../outputs/general/return-assembly/f1040/index.ts";
 import { agi_aggregator } from "../../../general/return-assembly/agi_aggregator/index.ts";
 import { form8960 } from "../../../../forms/taxes/investments/form8960/index.ts";
-import { normalizeArray } from "../../../../../utils.ts";
+import { decimalSum, normalizeArray } from "../../../../../utils.ts";
 import { scheduleBFilingRequired } from "./filing.ts";
 import { sellerFinancedBuyerSchema } from "./seller_financed_buyer.ts";
 import { ty2025IrsCountryCodeSchema } from "../../../../../irs_country_code.ts";
@@ -90,19 +90,18 @@ type ScheduleBInput = z.infer<typeof inputSchema>;
 
 // Part I — Line 2: sum all per-payer taxable interest amounts
 export function totalTaxableInterest(input: ScheduleBInput): number {
-  return normalizeArray(input.taxable_interest_net)
-    .reduce((sum, n) => sum + n, 0) +
-    normalizeArray(input.interest_detail).reduce(
-      (sum, row) => sum + row.net,
-      0,
-    );
+  return decimalSum([
+    ...normalizeArray(input.taxable_interest_net),
+    ...normalizeArray(input.interest_detail).map((row) => row.net),
+  ]);
 }
 
 // Part I — Line 4: total interest minus EE/I bond exclusion (clamped to >= 0)
 export function line4TaxableInterest(input: ScheduleBInput): number {
-  const line2 = totalTaxableInterest(input);
-  const exclusion = input.ee_bond_exclusion ?? 0;
-  return Math.max(0, line2 - exclusion);
+  return Math.max(
+    0,
+    decimalSum([totalTaxableInterest(input), -(input.ee_bond_exclusion ?? 0)]),
+  );
 }
 
 // Part II — Line 6: sum all per-payer ordinary dividend amounts
@@ -163,7 +162,7 @@ class ScheduleBNode extends TaxNode<typeof inputSchema> {
     const dividendDetails = normalizeArray(input.dividend_detail);
     const totalInterestAdjustment = (
       field: "nominee" | "accrued" | "oid_adjustment" | "bond_premium",
-    ) => details.reduce((sum, row) => sum + row[field], 0);
+    ) => decimalSum(details.map((row) => row[field]));
     const totalNomineeDividends = dividendDetails.reduce(
       (sum, row) => sum + row.nominee,
       0,
@@ -306,9 +305,8 @@ class ScheduleBNode extends TaxNode<typeof inputSchema> {
     );
     printFields.interest_bond_premium = totalInterestAdjustment("bond_premium");
     if (allInterestRows.length > 0) {
-      printFields.interest_line1_subtotal = allInterestRows.reduce(
-        (sum, row) => sum + row.amount,
-        0,
+      printFields.interest_line1_subtotal = decimalSum(
+        allInterestRows.map((row) => row.amount),
       );
     }
     const divAmounts = normalizeArray(input.ordinaryDividends);
