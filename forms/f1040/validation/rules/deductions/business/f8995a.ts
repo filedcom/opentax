@@ -5,7 +5,7 @@
  */
 
 import type { RuleDef } from "../../../../../../core/validation/types.ts";
-import { rule, all, any, decimalPlacesEq, eqField, eqStr, filingStatusIs, filingStatusNot, hasNonZero, hasValue, ifThen, notLtSum, } from "../../../../../../core/validation/mod.ts";
+import { rule, all, any, decimalPlacesEq, eqStr, eqWholeDollarProduct, filingStatusIs, filingStatusNot, hasNonZero, hasValue, ifThen, notLtSum, } from "../../../../../../core/validation/mod.ts";
 
 export const F8995A_RULES: readonly RuleDef[] = [
   rule(
@@ -26,7 +26,11 @@ export const F8995A_RULES: readonly RuleDef[] = [
     "F8995A-003",
     "reject",
     "math_error",
-    ifThen(hasValue("REITPTPComponentAmt"), eqField("REITPTPComponentAmt", "TotQlfyREITDivPTPIncomeAmt")),
+    // The rule text says line 31 is line 30 multiplied by 20 percent, and
+    // applies only when line 31 is nonzero. It was implemented as line 31
+    // equal to line 30, for any line 31 present. Line 31 is reported in whole
+    // dollars, so it must equal the product rounded to the nearest dollar.
+    ifThen(hasNonZero("REITPTPComponentAmt"), eqWholeDollarProduct("REITPTPComponentAmt", "TotQlfyREITDivPTPIncomeAmt", 0.2)),
     "If Form 8995-A, 'REITPTPComponentAmt' has a non-zero value, then it must be equal to 'TotQlfyREITDivPTPIncomeAmt' multiplied by 20% (0.20).",
   ),
   rule(
