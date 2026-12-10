@@ -636,3 +636,68 @@ test("dividends route to agi_aggregator as well as f1040", () => {
     800,
   );
 });
+
+// 0.02 + 54,302.46 + 0.02 is 54,302.50 in any order. Added in floating-point
+// dollars, the first order gives 54,302.49999999999. Both ways interest
+// reaches Schedule B are added exactly: the per-payer 1099-INT detail rows
+// and the plain taxable_interest_net amounts from other sources.
+test("Schedule B line 2 and line 4 add interest exactly, in any order", () => {
+  const detail = (net: number, adjustment = 0) => ({
+    payer_name: "Synthetic Bank",
+    gross: net + adjustment,
+    net,
+    nominee: adjustment,
+    accrued: 0,
+    oid_adjustment: 0,
+    bond_premium: 0,
+  });
+  const line4 = (input: Record<string, unknown>) => {
+    const result = compute({
+      ...input,
+      foreign_accounts_question: false,
+      foreign_trust_question: false,
+    });
+    return [
+      findOutput(result, "f1040")?.fields.line2b_taxable_interest,
+      findOutput(result, "form8960")?.fields.line1_taxable_interest,
+    ];
+  };
+  for (const order of [[0.02, 54_302.46, 0.02], [0.02, 0.02, 54_302.46]]) {
+    assertEquals(
+      line4({ taxable_interest_net: order, payer_name: order.map((_, i) => `Source ${i + 1}`) }),
+      [54_302.5, 54_302.5],
+    );
+    assertEquals(
+      line4({ interest_detail: order.map((net) => detail(net)) }),
+      [54_302.5, 54_302.5],
+    );
+  }
+  // Both paths together, with a nominee adjustment on a detail row.
+  assertEquals(
+    line4({
+      taxable_interest_net: [0.02],
+      payer_name: ["Source 1"],
+      interest_detail: [detail(54_302.46, 10.01), detail(0.02)],
+    }),
+    [54_302.5, 54_302.5],
+  );
+  // The savings bond exclusion is taken exactly too: 54,302.50 less 0.03.
+  assertEquals(
+    line4({
+      taxable_interest_net: [0.02, 54_302.46, 0.02],
+      payer_name: ["Source 1", "Source 2", "Source 3"],
+      ee_bond_exclusion: 0.03,
+    }),
+    [54_302.47, 54_302.47],
+  );
+});
+
+test("Schedule B keeps fractions of a cent from calculated interest", () => {
+  // Two calculated amounts of 35.2485 (for example Form 8912 credits) add up
+  // to 70.497, not 70.50.
+  const result = compute({
+    taxable_interest_net: [35.2485, 35.2485],
+    payer_name: ["Source 1", "Source 2"],
+  });
+  assertEquals(findOutput(result, "f1040")?.fields.line2b_taxable_interest, 70.497);
+});
