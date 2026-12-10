@@ -36,7 +36,7 @@ export const F1116_RULES: readonly RuleDef[] = [
     "F1116-006-01",
     "reject",
     "data_mismatch",
-    ifThen(hasValue("SmllrOfRtnTaxOrForeignTaxCrAmt"), eqField("SmllrOfRtnTaxOrForeignTaxCrAmt", "GrossForeignTaxCreditAmt")),
+    ifThen(all(formCountAtMost("form1116", 1), hasValue("SmllrOfRtnTaxOrForeignTaxCrAmt")), eqField("SmllrOfRtnTaxOrForeignTaxCrAmt", "GrossForeignTaxCreditAmt")),
     "If only one Form 1116 is present in the return, then 'SmllrOfRtnTaxOrForeignTaxCrAmt' must be equal to 'GrossForeignTaxCreditAmt'.",
   ),
   rule(
