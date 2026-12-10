@@ -4,7 +4,7 @@
  * 18 rules (18 implemented)
  */
 
-import type { RuleDef } from "../../../../../../core/validation/types.ts";
+import type { RuleCheck, RuleDef } from "../../../../../../core/validation/types.ts";
 import {
   all,
   amount,
@@ -14,7 +14,6 @@ import {
   eqDiffFloorZero,
   eqMin,
   eqNum,
-  eqRoundedProduct,
   eqSum,
   filingStatusIs,
   hasNonZero,
@@ -26,6 +25,24 @@ import {
   plus,
   rule,
 } from "../../../../../../core/validation/mod.ts";
+
+/**
+ * Line 17 is 3.8 percent of line 16, both filed in whole dollars. The tax is
+ * figured before line 16 is rounded, so line 17 may be 3.8 percent of any
+ * amount that rounds to line 16, from line 16 less 50 cents up to (not
+ * including) line 16 plus 50 cents, rounded to the nearest dollar. A
+ * missing line 17 counts as 0. In thousandths of a dollar, the ends of that
+ * range are (2 x line 16 -/+ 1) x 19, and neither can fall on exactly half a
+ * dollar, so whole numbers decide it.
+ */
+const niitLine17FromLine16: RuleCheck = (ctx) => {
+  const line16 = ctx.num("SmllrIncmOrMAGILessThrshldAmt");
+  const line17 = ctx.num("IndivNetInvstIncomeTaxAmt");
+  const nearestDollar = (thousandths: number) =>
+    Math.floor((thousandths + 500) / 1000);
+  return line17 >= nearestDollar((2 * line16 - 1) * 19) &&
+    line17 <= nearestDollar((2 * line16 + 1) * 19);
+};
 
 export const F8960_RULES: readonly RuleDef[] = [
   rule(
@@ -174,13 +191,9 @@ export const F8960_RULES: readonly RuleDef[] = [
     "F8960-026",
     "reject",
     "incorrect_data",
-    // Line 17 prints in whole dollars, so the product is checked within one
-    // dollar, and the target is the line 17 element the rule text names.
-    eqRoundedProduct(
-      "IndivNetInvstIncomeTaxAmt",
-      "SmllrIncmOrMAGILessThrshldAmt",
-      0.038,
-    ),
+    // The target is the line 17 element the rule text names. Line 17 is
+    // checked against the whole dollars that line 16 allows.
+    niitLine17FromLine16,
     "Form 8960, Line 17 'IndivNetInvstIncomeTaxAmt' must equal Line 16 'SmllrIncmOrMAGILessThrshldAmt' multiplied by 3.8% (.038).",
   ),
   rule(
