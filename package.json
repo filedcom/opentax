@@ -22,7 +22,6 @@
   },
   "scripts": {
     "tax": "bun cli/main.ts",
-    "lint:mermaid": "mermaid-lint",
     "test": "bun scripts/testing/run.ts full",
     "test:unit": "bun scripts/testing/run.ts unit",
     "test:forms": "bun scripts/testing/run.ts forms",
@@ -44,6 +43,7 @@
     "bench:llm": "bun scripts/testing/llm-bench.ts",
     "verify:changed": "bun scripts/testing/changed.ts",
     "compile": "bun build cli/main.ts --compile --outfile opentax",
-    "lint": "oxlint --ignore-pattern '.state/**'"
+    "lint": "oxlint --ignore-pattern '.state/**'",
+    "lint:mermaid": "mermaid-lint"
   }
 }
