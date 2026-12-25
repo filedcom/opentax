@@ -364,7 +364,7 @@ invented prize classification to get a return through export.
 flowchart LR
   subgraph inputs["Upstream Inputs"]
     PAYER[Payer / issuer\nwho made payments]
-    PRIOR_NQDC[Prior-year NQDC\ndeferred amount\n(Box 12 context)]
+    PRIOR_NQDC["Prior-year NQDC\ndeferred amount\n(Box 12 context)"]
   end
 
   subgraph screen["1099-MISC Screen (99M)"]
