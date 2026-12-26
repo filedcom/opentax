@@ -345,7 +345,7 @@ elif elected_to_report_ccc_proceeds_as_income == true:
 flowchart LR
   subgraph inputs["Upstream Inputs"]
     PAYER[Government agency / State UI / USDA]
-    PRIOR_SCH_A[Prior year Schedule A\n(itemized deductions)]
+    PRIOR_SCH_A["Prior year Schedule A\n(itemized deductions)"]
     CCC_ELECTION[CCC loan election status]
   end
 
