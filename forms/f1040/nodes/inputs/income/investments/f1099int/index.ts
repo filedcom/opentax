@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ty2025IrsCountryCodeSchema } from "../../../../irs_country_code.ts";
+import { decimalSum } from "../../../../utils.ts";
 import type {
   NodeOutput,
   NodeResult,
@@ -239,21 +240,25 @@ function computeTaxableInterestNet(item: INTItem): number {
   const bondPremium = item.elect_bond_premium_amortization === true
     ? (item.box11 ?? 0)
     : 0;
-  return (item.box1 ?? 0) +
-    (item.box3 ?? 0) +
-    (item.box10 ?? 0) -
-    bondPremium -
-    (item.box12 ?? 0) -
-    (item.nominee_interest ?? 0) -
-    (item.accrued_interest_paid ?? 0) -
-    (item.non_taxable_oid_adjustment ?? 0);
+  // Exact decimals, so 2,508.93 - 1,725.00 is 783.93.
+  return decimalSum([
+    item.box1 ?? 0,
+    item.box3 ?? 0,
+    item.box10 ?? 0,
+    -bondPremium,
+    -(item.box12 ?? 0),
+    -(item.nominee_interest ?? 0),
+    -(item.accrued_interest_paid ?? 0),
+    -(item.non_taxable_oid_adjustment ?? 0),
+  ]);
 }
 
 function scheduleBOutput(item: INTItem): NodeOutput {
-  const gross = (item.box1 ?? 0) + (item.box3 ?? 0) + (item.box10 ?? 0);
-  const bondPremium =
-    (item.elect_bond_premium_amortization === true ? item.box11 ?? 0 : 0) +
-    (item.box12 ?? 0);
+  const gross = decimalSum([item.box1 ?? 0, item.box3 ?? 0, item.box10 ?? 0]);
+  const bondPremium = decimalSum([
+    item.elect_bond_premium_amortization === true ? item.box11 ?? 0 : 0,
+    item.box12 ?? 0,
+  ]);
   return output(schedule_b, {
     interest_detail: {
       payer_name: item.payer_name,
