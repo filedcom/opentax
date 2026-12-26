@@ -471,8 +471,8 @@ flowchart LR
   end
 
   subgraph computed["Computed Lines"]
-    LINE4[Line 4: Deductible medical\n= max\(Line1 − AGI×7.5%, 0\)]
-    LINE5E[Line 5e: Capped SALT\n= min\(5d, cap\)]
+    LINE4["Line 4: Deductible medical\n= max(Line1 − AGI×7.5%, 0)"]
+    LINE5E["Line 5e: Capped SALT\n= min(5d, cap)"]
     LINE7[Line 7: Total taxes\n= Line 5e + Line 6]
     LINE10[Line 10: Total interest\n= 8a+8b+8c+9]
     LINE14[Line 14: Total charity\n= 11+12+13]
@@ -486,7 +486,7 @@ flowchart LR
     WKS_SALT[Wks SALT\nSALT cap worksheet]
     WKS_DEDINT[Wks DEDINT\nMortgage limit worksheet]
     WKS_CCLMT[Wks CCLMT\nCharity limit worksheet]
-    FORM1116[Form 1116\nForeign tax credit\n\(mutually exclusive with Line 6\)]
+    FORM1116["Form 1116\nForeign tax credit\n(mutually exclusive with Line 6)"]
   end
 
   SSA_SCREEN --> LINE1
