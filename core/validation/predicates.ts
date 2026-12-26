@@ -448,6 +448,19 @@ export const eqDiv = (target: string, numerator: string, denominator: string): R
     return Math.abs(ctx.num(target) - ctx.num(numerator) / d) < 0.001;
   };
 
+/**
+ * Target = a × rate rounded to the nearest whole dollar, with 50 cents and
+ * up rounding up. Only the dollar the product rounds to is accepted, not the
+ * dollar on either side of it. The product is taken to the cent first, so
+ * 47 × 0.2 is 9.40 and rounds to 9.
+ */
+export const eqWholeDollarProduct = (target: string, a: string, rate: number): RuleCheck =>
+  (ctx) => {
+    const cents = Math.round(ctx.num(a) * rate * 100);
+    const whole = Math.sign(cents) * Math.floor((Math.abs(cents) + 50) / 100);
+    return ctx.num(target) === whole;
+  };
+
 /** Target = a × rate within whole-dollar rounding. */
 export const eqRoundedProduct = (target: string, a: string, rate: number): RuleCheck =>
   (ctx) => Math.abs(ctx.num(target) - ctx.num(a) * rate) < 1;
