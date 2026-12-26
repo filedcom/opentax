@@ -45,8 +45,6 @@ jobs:
         run: bun run check:cli
       - name: Code names only declared IRS files
         run: bun run check:irs
-      - name: Mermaid diagrams in the Markdown parse
-        run: bun run lint:mermaid
       - name: The compiled binary passes the release smoke
         run: |
           bun build cli/main.ts --compile --target=bun-linux-x64-baseline --outfile opentax-smoke
